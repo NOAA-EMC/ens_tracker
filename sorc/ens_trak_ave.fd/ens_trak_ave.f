@@ -1708,6 +1708,7 @@ cJ.Peng-04-15-2013----
       integer pairct
       character*4 :: stormarr(maxstorms)
       character*4 :: catcf
+      character*2 :: cbasin
       yspread =-999.0 
 c
       print *,' '
@@ -1738,20 +1739,58 @@ cJ.Peng-04-15-2013-----
           print *,' time index (ifh) = ',ifh
           print *,' '
 
-          do imem = 1,maxmem
+          memberloop: do imem = 1,maxmem
+c          do imem = 1,maxmem
             if (traklon(ist,imem,ifh) > 0.0) then
-              ict = ict + 1
-              xlatsum = xlatsum + traklat(ist,imem,ifh)
+              if (cbasin == 'AL') then
+                ! Check for Atlantic, GM-crossing storms...
+                if (traklon(ist,imem,ifh) < 5.0
+     &            .and. traklat(ist,imem,ifh) > 0.0) then
+                  ! Include an Atlantic, GM-crossing storm in
+                  ! the mean calculation if the longitude at this
+                  ! lead time is < 5 deg E.
+                  ict = ict + 1
+                  xlonsum = xlonsum + traklon(ist,imem,ifh)+360.0
+                  xlatsum = xlatsum + traklat(ist,imem,ifh)
+                elseif (traklon(ist,imem,ifh) >= 5.0
+     &            .and. traklon(ist,imem,ifh) < 220.0
+     &            .and. traklat(ist,imem,ifh) > 0.0) then
+                  ! Do not allow Atlantic storms to be included in the
+                  ! mean calculation if the storm longitude is east of
+                  ! 5 deg East.
+                  traklon(ist,imem,ifh) = -9999.0
+                  traklat(ist,imem,ifh) = -9999.0
+                  tcvmx(ist,imem,ifh)   = -9999.0
+                  tcpce(ist,imem,ifh)   = -9999.0
+                  cycle memberloop
+                else
+                  ! This else statement is for storms that would 
+                  ! typically fall in the core of the Atlantic basin,
+                  ! with longitudes that might span from something 
+                  ! like 250 to 350 or so.
+                  ict = ict + 1
+                  xlonsum = xlonsum + traklon(ist,imem,ifh)
+                  xlatsum = xlatsum + traklat(ist,imem,ifh)
+                endif
+              else
+                ! For all other basins, just sum the longitudes...
+                ict = ict + 1
+                xlonsum = xlonsum + traklon(ist,imem,ifh)
+                xlatsum = xlatsum + traklat(ist,imem,ifh)
+              endif
+
+c              ict = ict + 1
+c              xlatsum = xlatsum + traklat(ist,imem,ifh)
 cJ.Peng------03/27/2015-----------------------------------
 c              xlonsum = xlonsum + traklon(ist,imem,ifh)
 c              if(traklon(ist,imem,ifh) < 30.0) then
 cJ.Peng------03262019--bug fix for SI storms -----------
-              if(traklon(ist,imem,ifh) < 30.0
-     &            .and. traklat(ist,imem,ifh) > 0.0) then
-                xlonsum = xlonsum + traklon(ist,imem,ifh)+360.0
-              else
-                xlonsum = xlonsum + traklon(ist,imem,ifh)
-              endif
+c              if(traklon(ist,imem,ifh) < 30.0
+c     &            .and. traklat(ist,imem,ifh) > 0.0) then
+c                xlonsum = xlonsum + traklon(ist,imem,ifh)+360.0
+c              else
+c                xlonsum = xlonsum + traklon(ist,imem,ifh)
+c              endif
 cJ.Peng------03/27/2015-----------------------------------
 
 cJ.Peng-04-15-2013-----
@@ -1764,8 +1803,7 @@ cJ.Peng-04-15-2013-----
               print *,'mem= ',imem,' lat= ',traklat(ist,imem,ifh)
      &                            ,' lon= ',traklon(ist,imem,ifh)
             endif
-          enddo
-
+          enddo memberloop
 
 c          pairct = 0
 c          if (traklon(ist,1,ifh) > 0.0 .and. traklon(ist,6,ifh) > 0.0)
